@@ -5,7 +5,7 @@
  * This is what an autonomous agent does to buy an API call: it reads the price
  * off the 402, signs the exact payment with its own key, and re-requests.
  */
-import { SuiJsonRpcClient } from "@mysten/sui/jsonRpc";
+import { SuiGrpcClient } from "@mysten/sui/grpc";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Requirements, buildPayment, encodeHeader, decodeHeader, short } from "./lib.js";
 
@@ -18,7 +18,7 @@ export type PayResult = {
 
 export async function payForResource(
   resourceUrl: string,
-  client: SuiJsonRpcClient,
+  client: SuiGrpcClient,
   payer: Ed25519Keypair,
   onStep: (msg: string) => void = () => {},
 ): Promise<PayResult> {

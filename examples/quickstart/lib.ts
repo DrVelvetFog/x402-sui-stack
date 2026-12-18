@@ -3,18 +3,18 @@
  *
  * The payment-building path (buildPayment) is adapted from the facilitator's own
  * end-to-end test (sui-x402-facilitator/scripts/e2e.ts) — the proven happy path.
- * The on-chain recompute mirrors the x402-conformance MCP's net-balance check
- * (raw sui_getTransactionBlock + balanceChanges), so "verify" means the same
- * thing here as in the tooling.
+ * The on-chain recompute is the x402-conformance net-balance check (the
+ * transaction's balance changes), read from Sui's public GraphQL endpoint, so
+ * "verify" means the same thing here as in the tooling.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SuiJsonRpcClient } from "@mysten/sui/jsonRpc";
+import { SuiGrpcClient } from "@mysten/sui/grpc";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import { getFaucetHost, requestSuiFromFaucetV2 } from "@mysten/sui/faucet";
-import { fromBase64, toBase64 } from "@mysten/sui/utils";
+import { fromBase64, normalizeStructTag, toBase64 } from "@mysten/sui/utils";
 
 export const SUI = "0x2::sui::SUI";
 export const USDC =
@@ -23,9 +23,12 @@ export const USDC_MAINNET =
   "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC";
 export const TESTNET_RPC = "https://fullnode.testnet.sui.io:443";
 export const MAINNET_RPC = "https://fullnode.mainnet.sui.io:443";
+export const TESTNET_GRAPHQL = "https://graphql.testnet.sui.io/graphql";
+export const MAINNET_GRAPHQL = "https://graphql.mainnet.sui.io/graphql";
 
 const isMainnet = (network: string) => network === "sui:mainnet";
 export const rpcFor = (network: string) => (isMainnet(network) ? MAINNET_RPC : TESTNET_RPC);
+export const graphqlFor = (network: string) => (isMainnet(network) ? MAINNET_GRAPHQL : TESTNET_GRAPHQL);
 export const usdcFor = (network: string) => (isMainnet(network) ? USDC_MAINNET : USDC);
 
 export type Requirements = {
@@ -46,9 +49,9 @@ const secretsDir = path.join(
   ".secrets",
 );
 
-export function getClient(network = "sui:testnet"): SuiJsonRpcClient {
-  return new SuiJsonRpcClient({
-    url: process.env.SUI_RPC ?? rpcFor(network),
+export function getClient(network = "sui:testnet"): SuiGrpcClient {
+  return new SuiGrpcClient({
+    baseUrl: process.env.SUI_RPC ?? rpcFor(network),
     network: isMainnet(network) ? "mainnet" : "testnet",
   });
 }
@@ -65,11 +68,11 @@ export function loadKeypair(name: string): Ed25519Keypair {
 
 /** Best-effort testnet SUI faucet so the payer has gas (and SUI to spend). */
 export async function ensureGas(
-  client: SuiJsonRpcClient,
+  client: SuiGrpcClient,
   addr: string,
   network = "sui:testnet",
 ): Promise<bigint> {
-  let bal = BigInt((await client.getBalance({ owner: addr })).totalBalance);
+  let bal = BigInt((await client.core.getBalance({ owner: addr })).balance.balance);
   if (bal >= 50_000_000n) return bal;
   if (isMainnet(network)) {
     if (bal < 10_000_000n)
@@ -79,16 +82,19 @@ export async function ensureGas(
   try {
     await requestSuiFromFaucetV2({ host: getFaucetHost("testnet"), recipient: addr });
     await new Promise((r) => setTimeout(r, 3000));
-    bal = BigInt((await client.getBalance({ owner: addr })).totalBalance);
+    bal = BigInt((await client.core.getBalance({ owner: addr })).balance.balance);
   } catch (e: any) {
     if (bal < 10_000_000n) throw new Error(`payer ${addr} is dry and the faucet refused: ${e?.message ?? e}`);
   }
   return bal;
 }
 
-/** Build + sign a payment of `amount` of `asset` from `payer` to `to`. */
+/**
+ * Build + sign a payment of `amount` of `asset` from `payer` to `to`, with the
+ * ValidDuring expiration (current epoch → next) the facilitator requires.
+ */
 export async function buildPayment(
-  client: SuiJsonRpcClient,
+  client: SuiGrpcClient,
   payer: Ed25519Keypair,
   to: string,
   amount: bigint,
@@ -96,22 +102,37 @@ export async function buildPayment(
 ): Promise<SignedPayment> {
   const tx = new Transaction();
   tx.setSender(payer.toSuiAddress());
+  const [state, chainRes] = await Promise.all([
+    client.core.getCurrentSystemState(),
+    client.core.getChainIdentifier(),
+  ]);
+  const epoch = BigInt(state.systemState.epoch);
+  tx.setExpiration({
+    ValidDuring: {
+      minEpoch: String(epoch),
+      maxEpoch: String(epoch + 1n),
+      minTimestamp: null,
+      maxTimestamp: null,
+      chain: chainRes.chainIdentifier,
+      nonce: Math.floor(Math.random() * 4294967296),
+    },
+  });
   if (asset === SUI) {
     const [coin] = tx.splitCoins(tx.gas, [amount]);
     tx.transferObjects([coin], to);
   } else {
-    const coins = await client.getCoins({ owner: payer.toSuiAddress(), coinType: asset });
-    const total = coins.data.reduce((s, c) => s + BigInt(c.balance), 0n);
+    const coins = await client.core.listCoins({ owner: payer.toSuiAddress(), coinType: asset });
+    const total = coins.objects.reduce((s, c) => s + BigInt(c.balance), 0n);
     if (total < amount) {
       throw new Error(
         `payer ${payer.toSuiAddress()} holds ${total} of ${asset}, needs ${amount} — fund testnet USDC at https://faucet.circle.com`,
       );
     }
-    const [first, ...rest] = coins.data;
+    const [first, ...rest] = coins.objects;
     if (rest.length && BigInt(first.balance) < amount) {
-      tx.mergeCoins(tx.object(first.coinObjectId), rest.map((c) => tx.object(c.coinObjectId)));
+      tx.mergeCoins(tx.object(first.objectId), rest.map((c) => tx.object(c.objectId)));
     }
-    const [coin] = tx.splitCoins(tx.object(first.coinObjectId), [amount]);
+    const [coin] = tx.splitCoins(tx.object(first.objectId), [amount]);
     tx.transferObjects([coin], to);
   }
   const bytes = await tx.build({ client });
@@ -126,34 +147,37 @@ export const decodeHeader = <T>(b64: string): T =>
   JSON.parse(new TextDecoder().decode(fromBase64(b64))) as T;
 
 /**
- * Independent on-chain recompute: net `asset` credited to `payTo` by `digest`.
- * Raw JSON-RPC (sui_getTransactionBlock) — the same check the conformance MCP
- * makes. "Don't trust the operator, recompute it."
+ * Independent on-chain recompute: net `asset` credited to `payTo` by `digest`,
+ * from the transaction's balance changes on Sui's public GraphQL endpoint — the
+ * same check the conformance MCP makes. "Don't trust the operator, recompute it."
  */
 export async function onchainNetToPayTo(
-  rpcUrl: string,
+  graphqlUrl: string,
   digest: string,
   payTo: string,
   asset: string,
 ): Promise<bigint> {
-  const body = {
-    jsonrpc: "2.0",
-    id: 1,
-    method: "sui_getTransactionBlock",
-    params: [digest, { showBalanceChanges: true, showEffects: true }],
-  };
-  const res = await fetch(rpcUrl, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const json: any = await res.json();
-  const bc: any[] = json?.result?.balanceChanges ?? [];
-  const eq = (a?: string, b?: string) => (a ?? "").toLowerCase() === (b ?? "").toLowerCase();
+  const query = `query ($d: String!) { transaction(digest: $d) { effects {
+    balanceChanges { nodes { owner { address } amount coinType { repr } } } } } }`;
+  // GraphQL indexes a few seconds behind the fullnode, so wait for the transaction to appear.
+  let tx: any = null;
+  for (let i = 0; i < 30 && !tx; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 1000));
+    const res = await fetch(graphqlUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query, variables: { d: digest } }),
+    });
+    tx = ((await res.json()) as any)?.data?.transaction;
+  }
+  const bc: any[] = tx?.effects?.balanceChanges?.nodes ?? [];
+  const coinType = normalizeStructTag(asset);
   let net = 0n;
   for (const c of bc) {
-    const owner = c?.owner?.AddressOwner ?? c?.owner?.addressOwner ?? c?.owner;
-    if (eq(owner, payTo) && eq(c?.coinType, asset)) net += BigInt(c.amount);
+    if ((c?.owner?.address ?? "").toLowerCase() === payTo.toLowerCase() &&
+        normalizeStructTag(c?.coinType?.repr ?? "0x0::x::X") === coinType) {
+      net += BigInt(c.amount);
+    }
   }
   return net;
 }

@@ -102,7 +102,7 @@
   <div class="section-title">Don't trust us — recompute a real mainnet settlement</div>
   <div class="card">
     <h2>Verify the settlement</h2>
-    <p class="hint">A real <strong>$0.01 USDC</strong> payment settled on Sui mainnet on 2026-06-19. Recompute the on-chain net credit to the recipient, live, from a public Sui fullnode — the same check the conformance MCP makes.</p>
+    <p class="hint">A real <strong>$0.01 USDC</strong> payment settled on Sui mainnet on 2026-06-19. Recompute the on-chain net credit to the recipient, live, from Sui's public GraphQL endpoint — the same check the conformance MCP makes.</p>
     <label for="digest">Mainnet transaction digest</label>
     <input id="digest" value="EVGJpzy383YkrZntGgTm1SZBeXPqguKG9euypYptsKrm" spellcheck="false" />
     <label for="payTo">Recipient (payTo)</label>
@@ -123,7 +123,7 @@
 
 <script>
   const FACILITATOR = "https://sui-facilitator.onrender.com";
-  const RPC = "https://fullnode.mainnet.sui.io:443";
+  const GRAPHQL = "https://graphql.mainnet.sui.io/graphql";
   const USDC_MAINNET = "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC";
   const EXPECTED = 10000n; // $0.01 USDC, 6 decimals
 
@@ -150,19 +150,19 @@
     }
   }
 
-  // --- in-browser recompute (raw sui_getTransactionBlock) ---
+  // --- in-browser recompute (transaction balance changes, Sui GraphQL) ---
   async function recompute() {
     const digest = $("digest").value.trim();
     const payTo = $("payTo").value.trim();
     const out = $("result");
     out.innerHTML = '<span class="muted">querying Sui mainnet…</span>';
     try {
-      const body = { jsonrpc: "2.0", id: 1, method: "sui_getTransactionBlock",
-        params: [digest, { showBalanceChanges: true, showEffects: true }] };
-      const j = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json());
-      if (j.error || !j.result) { out.innerHTML = `<span class="bad-text">RPC: ${j.error?.message ?? "transaction not found"}</span>`; return; }
-      const bc = j.result.balanceChanges ?? [];
-      const status = j.result.effects?.status?.status;
+      const query = "query($d:String!){transaction(digest:$d){effects{status balanceChanges{nodes{owner{address} amount coinType{repr}}}}}}";
+      const j = await fetch(GRAPHQL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables: { d: digest } }) }).then(r => r.json());
+      const fx = j.data?.transaction?.effects;
+      if (j.errors || !fx) { out.innerHTML = `<span class="bad-text">GraphQL: ${j.errors?.[0]?.message ?? "transaction not found"}</span>`; return; }
+      const bc = (fx.balanceChanges?.nodes ?? []).map(c => ({ owner: c.owner?.address, amount: c.amount, coinType: c.coinType?.repr ?? "" }));
+      const status = (fx.status ?? "").toLowerCase();
       let net = 0n;
       for (const c of bc) {
         const owner = c?.owner?.AddressOwner ?? c?.owner?.addressOwner ?? c?.owner;
@@ -182,7 +182,7 @@
         `${match ? '<span class="ok-text">✓ verified — recompute matched</span>' : '<span class="bad-text">✗ mismatch</span>'}</div>` +
         `<div class="changes">${lines}</div>`;
     } catch (e) {
-      out.innerHTML = `<span class="bad-text">failed: ${e.message} (the public RPC may have blocked the request — try again)</span>`;
+      out.innerHTML = `<span class="bad-text">failed: ${e.message} (the public Sui GraphQL endpoint may have blocked the request — try again)</span>`;
     }
   }
 

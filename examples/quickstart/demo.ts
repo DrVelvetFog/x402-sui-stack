@@ -18,13 +18,13 @@ import {
   ensureGas,
   onchainNetToPayTo,
   explorerUrl,
-  rpcFor,
+  graphqlFor,
   usdcFor,
 } from "./lib.js";
 
 const FACILITATOR = process.env.FACILITATOR_URL ?? "https://sui-facilitator.onrender.com";
 const NETWORK = process.env.NETWORK ?? "sui:testnet";
-const RPC = process.env.SUI_RPC ?? rpcFor(NETWORK);
+const GRAPHQL = process.env.SUI_GRAPHQL ?? graphqlFor(NETWORK);
 const USE_USDC = (process.env.ASSET ?? "SUI") === "USDC";
 const ASSET = USE_USDC ? usdcFor(NETWORK) : SUI;
 const AMOUNT = process.env.AMOUNT ?? (USE_USDC ? "10000" : "1000000"); // $0.01 USDC | 0.001 SUI
@@ -79,7 +79,7 @@ async function main() {
 
     // independent on-chain recompute (same check as the conformance MCP)
     await client.waitForTransaction({ digest: r.digest });
-    const net = await onchainNetToPayTo(RPC, r.digest, seller.toSuiAddress(), ASSET);
+    const net = await onchainNetToPayTo(GRAPHQL, r.digest, seller.toSuiAddress(), ASSET);
     const match = net === BigInt(r.requirements.amount);
     line("⑥", `on-chain net to payTo = ${net} (advertised ${r.requirements.amount}) ${match ? "✓ verified" : "✗ MISMATCH"}`);
 
