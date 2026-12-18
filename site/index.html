@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>x402-sui-stack — the x402 builder stack for Sui</title>
 <meta name="description" content="Accept agent payments on Sui. A non-custodial x402 facilitator, dev tooling, and a golden-path demo — proven on Sui mainnet." />
+<link rel="canonical" href="https://uigstudios.com/x402-sui-stack/" />
+<link rel="icon" type="image/png" href="https://uigstudios.com/assets/uig-avatar-512.png" />
+<meta property="og:title" content="x402-sui-stack · accept agent payments on Sui" />
+<meta property="og:description" content="A non-custodial x402 facilitator on Sui mainnet, developer tooling, and a demo that pays a real API call and recomputes it on-chain." />
+<meta property="og:url" content="https://uigstudios.com/x402-sui-stack/" />
+<meta property="og:type" content="website" />
 <style>
   :root {
     --bg: #0a0e1a; --panel: #121829; --panel2: #0e1322; --line: #233048;
@@ -32,6 +38,8 @@
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
   .card h2 { font-size: 16px; margin: 0 0 4px; letter-spacing: .01em; }
   .card .hint { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  .standards { color: var(--muted); font-size: 14px; max-width: 70ch; margin: 14px 0 0; }
+  a.tag:hover { text-decoration: none; border-color: var(--accent2); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
   .row:last-child { border-bottom: 0; }
   .k { color: var(--muted); font-size: 13px; }
@@ -62,7 +70,7 @@
 <body>
 <div class="wrap">
 
-  <span class="tag">Sui Overflow 2026 · DeFi &amp; Payments · Infra &amp; Tooling</span>
+  <a class="tag" href="https://uigstudios.com/agents.html">← UIG Studios · payments and identity for AI agents</a>
   <h1>x402-sui-stack<br><span class="sub">accept agent payments on Sui</span></h1>
   <p class="lede">
     <a href="https://x402.org" target="_blank" rel="noopener">x402</a> is the HTTP-native payment standard for the agent economy.
@@ -74,6 +82,15 @@
     <a class="btn" href="https://github.com/DrVelvetFog/sui-x402-facilitator" target="_blank" rel="noopener">Facilitator repo ↗</a>
     <a class="btn" href="https://github.com/x402-foundation/x402/pull/2666" target="_blank" rel="noopener">Spec extension #2666 ↗</a>
   </div>
+  <p class="standards">
+    Standards work in x402: the settlement-receipt binding extension
+    (<a href="https://github.com/x402-foundation/x402/pull/2666" target="_blank" rel="noopener">#2666</a>, in review),
+    the optional <code>jwk</code> header for signed offers and receipts
+    (<a href="https://github.com/x402-foundation/x402/pull/3519" target="_blank" rel="noopener">#3519</a>, merged)
+    and its SDK support (<a href="https://github.com/x402-foundation/x402/pull/4811" target="_blank" rel="noopener">#4811</a>, in review).
+    An outside conformance run on the facilitator (10 Dec 2026) is listed in the
+    <a href="https://github.com/atsp-protocol/x402-conformance/blob/main/docs/ADOPTION.md" target="_blank" rel="noopener">x402-conformance adoption list</a>.
+  </p>
 
   <div class="section-title">Is the rail live right now?</div>
   <div class="grid cols-2">
@@ -117,7 +134,7 @@
     pairs with the <a href="https://github.com/DrVelvetFog/sui-x402-facilitator" target="_blank" rel="noopener">facilitator</a>,
     <a href="https://github.com/DrVelvetFog/x402-pilot" target="_blank" rel="noopener">x402-pilot</a>, and spec
     <a href="https://github.com/x402-foundation/x402/pull/2666" target="_blank" rel="noopener">#2666</a>.
-    Built for Sui Overflow 2026. Non-custodial · zero-fee.
+    First built for Sui Overflow 2026. Non-custodial · zero-fee.
   </footer>
 </div>
 

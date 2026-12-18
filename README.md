@@ -4,7 +4,7 @@
 
 **The x402 builder stack for Sui — accept agent payments on Sui in one `npm run`.**
 
-**Live:** [x402-sui-stack.netlify.app](https://x402-sui-stack.netlify.app) — live facilitator status + verify the mainnet receipt in your browser.
+**Live:** [uigstudios.com/x402-sui-stack](https://uigstudios.com/x402-sui-stack/) — live facilitator status + verify the mainnet receipt in your browser.
 **▶ Demo:** [2-minute walkthrough on YouTube](https://youtu.be/g6Axa1DzXro)
 
 [x402](https://x402.org) is the HTTP-native payment standard for the agent
