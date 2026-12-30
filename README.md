@@ -16,7 +16,7 @@ call and verifies it on-chain.
 
 | Layer | What | Where |
 |---|---|---|
-| **Rail** | An x402 facilitator settling on **Sui mainnet** — non-custodial, zero-fee, with an optional Enoki gas station so payers need no SUI for gas | [sui-x402-facilitator](https://github.com/DrVelvetFog/sui-x402-facilitator) ([live](https://sui-facilitator.onrender.com/health)) |
+| **Rail** | An x402 facilitator settling on **Sui mainnet** — non-custodial, zero-fee, and payers can send USDC with no SUI for gas | [sui-x402-facilitator](https://github.com/DrVelvetFog/sui-x402-facilitator) ([live](https://sui-facilitator.onrender.com/health)) |
 | **Tooling** | A Claude Code plugin + an MCP server that lints x402 flows and **recomputes any settlement** from on-chain truth | [x402-pilot](https://github.com/DrVelvetFog/x402-pilot) |
 | **Standard** | Co-authored settlement-receipt binding extension to the x402 spec | [x402-foundation/x402#2666](https://github.com/x402-foundation/x402/pull/2666) |
 | **Demo** | This repo — a paid resource, settled on Sui, independently verified | [`examples/quickstart`](examples/quickstart) |
@@ -73,6 +73,14 @@ NETWORK=sui:mainnet ASSET=USDC CONFIRM_MAINNET=1 npm run demo
 
 `CONFIRM_MAINNET=1` is required so a mainnet run is never accidental.
 
+## Already selling on Base?
+
+Keep your Base setup and add Sui beside it. Buyers see both prices and pay on
+whichever chain they use. The facilitator's README has a guide for each of these:
+
+- [Hono](https://github.com/DrVelvetFog/sui-x402-facilitator#add-sui-to-your-base-shop)
+- [Express](https://github.com/DrVelvetFog/sui-x402-facilitator#with-express)
+
 ## What the demo shows builders
 
 The facilitator handles `verify`/`settle`; what most teams have to write
@@ -93,10 +101,10 @@ conformance MCP exposes as a tool.
 ## Why Sui
 
 - **Sub-cent fees + sub-second finality** — the only economics under which an agent
-  paying `$0.001–$0.10` per call actually works.
-- **Sponsored transactions** (Enoki gas station) — agents pay in USDC without
-  holding SUI for gas; the sponsor signs the *same* payer bytes and still cannot
-  redirect funds.
+  paying `$0.01–$0.10` per call actually works. On mainnet, charge at least `$0.01`:
+  below that, the buyer needs SUI for gas.
+- **Gas-free stablecoin transfers** — Sui charges no gas for a plain USDC transfer
+  of at least `$0.01`, so agents can pay in USDC without holding any SUI.
 - **Non-custodial by construction** — the payment payload carries the payer's
   complete signed transaction; the facilitator can only simulate or broadcast it
   verbatim. It holds no keys and never touches funds.
