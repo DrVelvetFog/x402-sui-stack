@@ -28,9 +28,9 @@ settles it through the live facilitator — then the result is recomputed on-cha
 | `AMOUNT` | `1000000` / `10000` | atomic units (0.001 SUI / $0.01 USDC) |
 | `SUI_RPC` | testnet/mainnet fullnode by network | |
 
-Keys persist in `../../.secrets/` (gitignored). The default SUI path best-effort
-faucets gas; if the public faucet rate-limits you, fund the printed payer address
-manually and re-run.
+Keys persist in `../../.secrets/` (gitignored). The default SUI path gets test SUI
+from Sui's faucet, which needs Node 24 or newer to finish in time. If it fails, fund
+the printed payer address at [faucet.sui.io](https://faucet.sui.io/) and re-run.
 
 ## The handshake (x402 v2, `exact` scheme on Sui)
 

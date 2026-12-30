@@ -47,7 +47,9 @@ facilitator on Sui testnet, and recomputes the settlement on-chain:
   ✅ agent paid · Sui settled · recompute matched
 ```
 
-Defaults to **SUI** so it runs with no funding (it best-effort faucets gas). For
+Defaults to **SUI** so it runs with no funding. Use Node 24 or newer: on the first
+run the demo earns test SUI from Sui's faucet by solving a small puzzle. That took
+15 to 60 seconds in our runs on Node 24, and timed out on Node 22. For
 the USDC path that matches a `$0.01` API, fund the printed payer address with
 [Circle testnet USDC](https://faucet.circle.com) and run `ASSET=USDC npm run demo`.
 

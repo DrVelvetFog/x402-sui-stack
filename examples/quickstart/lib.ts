@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { SuiGrpcClient } from "@mysten/sui/grpc";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
-import { getFaucetHost, requestSuiFromFaucetV2 } from "@mysten/sui/faucet";
+import { getFaucetHost, requestSuiFromFaucetV3 } from "@mysten/sui/faucet";
 import { fromBase64, normalizeStructTag, toBase64 } from "@mysten/sui/utils";
 
 export const SUI = "0x2::sui::SUI";
@@ -80,7 +80,7 @@ export async function ensureGas(
     return bal;
   }
   try {
-    await requestSuiFromFaucetV2({ host: getFaucetHost("testnet"), recipient: addr });
+    await requestSuiFromFaucetV3({ host: getFaucetHost("testnet"), recipient: addr });
     await new Promise((r) => setTimeout(r, 3000));
     bal = BigInt((await client.core.getBalance({ owner: addr })).balance.balance);
   } catch (e: any) {
